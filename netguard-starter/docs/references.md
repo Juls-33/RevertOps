@@ -1,0 +1,23 @@
+# Research references
+
+- Benson, T., Akella, A., & Maltz, D. (2009). Unraveling the complexity of network management. NSDI. https://www.usenix.org/conference/nsdi-09/unraveling-complexity-network-management
+- Bjorklund, M. (Ed.). (2016). The YANG 1.1 data modeling language (RFC 7950). IETF. https://doi.org/10.17487/RFC7950
+- Bjorklund, M. (2018a). A YANG data model for interface management (RFC 8343). IETF. https://doi.org/10.17487/RFC8343
+- Bjorklund, M. (2018b). A YANG data model for IP management (RFC 8344). IETF. https://doi.org/10.17487/RFC8344
+- Cisco. (n.d.). Webex messaging API: Messages. https://developer.webex.com/messaging/docs/api/v1/messages
+- Docker. (n.d.). How Compose works. https://docs.docker.com/compose/intro/compose-application-model/
+- Enns, R., Bjorklund, M., Schoenwaelder, J., & Bierman, A. (Eds.). (2011). Network configuration protocol (NETCONF) (RFC 6241). IETF. https://doi.org/10.17487/RFC6241
+- FastAPI. (n.d.). Features. https://fastapi.tiangolo.com/features/
+- Fogel, A., Fung, S., Pedrosa, L., Walraed-Sullivan, M., Govindan, R., Mahajan, R., & Millstein, T. (2015). A general approach to network configuration analysis. NSDI. https://www.usenix.org/conference/nsdi15/technical-sessions/presentation/fogel
+- GitHub. (n.d.). About pull requests. https://docs.github.com/en/pull-requests/get-started/about-pull-requests
+- Jenkins. (n.d.). Pipeline syntax. https://www.jenkins.io/doc/book/pipeline/syntax/
+- NAPALM. (n.d.). Changing the configuration. https://napalm.readthedocs.io/en/stable/tutorials/changing_the_config.html
+- ncclient. (n.d.). Manager – high-level API. https://ncclient.readthedocs.io/en/v0.7.1/manager.html
+- NIST. (2019). Guide for security-focused configuration management of information systems (SP 800-128). https://doi.org/10.6028/NIST.SP.800-128
+- notconf. (n.d.). NETCONF device simulator [Source code]. GitHub. https://github.com/notconf/notconf
+- Oxidized. (n.d.). Network device configuration backup tool [Source code]. GitHub. https://github.com/ytti/oxidized
+- React. (n.d.). Render and commit. https://react.dev/learn/render-and-commit
+- Reitblatt, M., Foster, N., Rexford, J., Schlesinger, C., & Walker, D. (2012). Abstractions for network update. ACM SIGCOMM. https://collaborate.princeton.edu/en/publications/abstractions-for-network-update/
+- Schwaber, K., & Sutherland, J. (2020). The Scrum Guide. https://scrumguides.org/scrum-guide.html
+- SQLite. (n.d.). Appropriate uses for SQLite. https://www.sqlite.org/whentouse.html
+- Tailwind Labs. (n.d.). Installing Tailwind CSS with Vite. https://tailwindcss.com/docs/installation/using-vite

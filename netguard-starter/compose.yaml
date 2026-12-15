@@ -1,0 +1,15 @@
+name: netguard-lab
+x-device: &device
+  image: ghcr.io/notconf/notconf:latest
+  volumes:
+    - ./lab/yang-modules:/yang-modules
+services:
+  r1:
+    <<: *device
+    ports: ['127.0.0.1:1830:830']
+  r2:
+    <<: *device
+    ports: ['127.0.0.1:1831:830']
+  r3:
+    <<: *device
+    ports: ['127.0.0.1:1832:830']

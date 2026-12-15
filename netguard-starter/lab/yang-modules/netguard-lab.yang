@@ -1,0 +1,17 @@
+module netguard-lab {
+  yang-version 1.1;
+  namespace "urn:netguard:lab";
+  prefix ng;
+  import ietf-inet-types { prefix inet; }
+  container device {
+    list interface {
+      key "name";
+      leaf name { type string; }
+      leaf description { type string { length "0..128"; } }
+      leaf enabled { type boolean; mandatory true; }
+      leaf ipv4 { type inet:ipv4-address; }
+      leaf prefix-length { type uint8 { range "0..32"; } }
+      must "(ipv4 and prefix-length) or (not(ipv4) and not(prefix-length))";
+    }
+  }
+}

@@ -1,0 +1,17 @@
+pipeline {
+    agent any
+    triggers { pollSCM('H/2 * * * *') }
+    stages {
+        stage('Python unit tests') {
+            steps {
+                sh 'python3 -m venv .venv'
+                sh '.venv/bin/python -m pip install -r backend/requirements.txt'
+                sh 'mkdir -p reports && .venv/bin/python -m pytest backend/tests/unit --junitxml=reports/unit.xml'
+            }
+        }
+        stage('Frontend build') {
+            steps { dir('frontend') { sh 'npm ci && npm run build' } }
+        }
+    }
+    post { always { junit allowEmptyResults: true, testResults: 'reports/unit.xml' } }
+}
