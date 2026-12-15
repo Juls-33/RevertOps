@@ -1,4 +1,4 @@
-# NetGuard
+# RevertOps
 
 A DEVASC (IT26210) project for centralized NETCONF configuration management, automated snapshots, verified rollback and Webex incident notifications. Built with React, Tailwind CSS, FastAPI, SQLite, ncclient, Docker Compose and Jenkins.
 
