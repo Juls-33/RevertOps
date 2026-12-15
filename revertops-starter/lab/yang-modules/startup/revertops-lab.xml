@@ -1,4 +1,4 @@
-<device xmlns="urn:netguard:lab">
+<device xmlns="urn:revertops:lab">
   <interface><name>eth1</name><description>Original uplink</description><enabled>true</enabled></interface>
   <interface><name>eth2</name><description>Protected test interface</description><enabled>true</enabled></interface>
 </device>

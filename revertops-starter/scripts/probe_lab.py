@@ -13,7 +13,7 @@ for port in (1830, 1831, 1832):
                              timeout=15) as session:
             print(f'\nR{port-1829} connected')
             print('\n'.join(map(str, session.server_capabilities)))
-            print(session.get_config(source='running', filter=('subtree', '<device xmlns="urn:netguard:lab"/>')).data_xml)
+            print(session.get_config(source='running', filter=('subtree', '<device xmlns="urn:revertops:lab"/>')).data_xml)
     except Exception as exc:
         failed = True
         print(f'Port {port} failed: {type(exc).__name__}: {exc}')

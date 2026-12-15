@@ -1,7 +1,7 @@
-module netguard-lab {
+module revertops-lab {
   yang-version 1.1;
-  namespace "urn:netguard:lab";
-  prefix ng;
+  namespace "urn:revertops:lab";
+  prefix ro;
   import ietf-inet-types { prefix inet; }
   container device {
     list interface {

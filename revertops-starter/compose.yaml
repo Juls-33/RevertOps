@@ -1,4 +1,4 @@
-name: netguard-lab
+name: revertops-lab
 x-device: &device
   image: ghcr.io/notconf/notconf:latest
   volumes:

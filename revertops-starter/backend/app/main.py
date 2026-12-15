@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-app = FastAPI(title="NetGuard", version="0.1.0")
+app = FastAPI(title="RevertOps", version="0.1.0")
 
 @app.get("/api/health")
 def health():
