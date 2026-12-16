@@ -131,7 +131,7 @@ export function submitChangeRequest(body) {
     // Mirrors the planned lab policy: eth2 must stay enabled, otherwise rollback.
     const eth2 = body.operations?.[2]
     const fail = eth2?.enabled === false
-    return mock({
+    const tx = {
       id: 'tx-' + Date.now(), device_id: body.device_id, actor: body.actor, reason: body.reason,
       status: fail ? 'ROLLED_BACK' : 'SUCCESS', snapshot_id: 'snap-' + Date.now(),
       created_at: new Date().toISOString(),
@@ -142,7 +142,9 @@ export function submitChangeRequest(body) {
       ],
       rollback_verified: fail, error: fail ? 'eth2 must remain enabled' : null,
       notification_status: fail ? 'SENT' : 'DISABLED',
-    }, 2000)
+    }
+    mockTransactions.unshift(tx)
+    return mock(tx, 2000)
   }
   return request('/change-requests', { method: 'POST', body, timeoutMs: 120000 })
 }
