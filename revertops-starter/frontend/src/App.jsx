@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Header from './components/Header'
 import Overview from './pages/Overview'
+import Devices from './pages/Devices'
 import Placeholder from './pages/Placeholder'
 import { isMockMode, setMockMode } from './api/client'
 
@@ -18,7 +19,7 @@ export default function App() {
       <Header page={page} onNavigate={setPage} mock={mock} onToggleMock={toggleMock} />
       <main className="mx-auto max-w-6xl p-4 md:p-6">
         {page === 'overview' && <Overview mock={mock} />}
-        {page === 'devices' && <Placeholder title="Devices" />}
+        {page === 'devices' && <Devices mock={mock} />}
         {page === 'change' && <Placeholder title="Change Request" />}
         {page === 'history' && <Placeholder title="History & Snapshots" />}
       </main>

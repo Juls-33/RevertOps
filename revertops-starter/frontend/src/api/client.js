@@ -33,6 +33,9 @@ export function describeError(err) {
     case 409: return 'Device is busy with another change. Try again shortly.'
     case 422: return 'Invalid input: ' + err.message
     case 503: return 'Device unavailable: ' + err.message
+    case 500:
+    case 502:
+    case 504: return `Backend error (${err.status}). Is the backend running?`
     default: return `Error ${err.status}: ${err.message}`
   }
 }
@@ -100,7 +103,11 @@ export function getDeviceConfig(id) {
 }
 
 export function createSnapshot(id) {
-  if (isMockMode()) return mock({ id: 'snap-' + Date.now(), device_id: id, created_at: new Date().toISOString(), checksum: 'mock0000' }, 600)
+  if (isMockMode()) {
+    const snap = { id: 'snap-' + Date.now(), device_id: id, created_at: new Date().toISOString(), checksum: Math.random().toString(16).slice(2, 10) }
+    mockSnapshots.unshift(snap)
+    return mock(snap, 600)
+  }
   return request(`/devices/${encodeURIComponent(id)}/snapshots`, { method: 'POST', timeoutMs: 60000 })
 }
 
