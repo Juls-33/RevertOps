@@ -1,1 +1,39 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
+
+/* Theme tokens. The root element gets class "dark" or "light". */
+.dark {
+  --bg: #09090b; --panel: #0f0f11; --card: #121214; --line: #232327;
+  --hover: #18181b; --sel: #1c1c21; --text: #fafafa; --muted: #a1a1aa; --subtle: #8b8b94;
+  --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --accent: #5e6ad2; --accent-hover: #6e79e0;
+  color-scheme: dark;
+}
+.light {
+  --bg: #fafafa; --panel: #f4f4f5; --card: #ffffff; --line: #e4e4e7;
+  --hover: #f4f4f5; --sel: #eef0ff; --text: #18181b; --muted: #52525b; --subtle: #63636b;
+  --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --accent: #5e6ad2; --accent-hover: #4f5bc4;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-sel: var(--sel);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+body { margin: 0; }
+.font-mono { font-feature-settings: "zero"; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

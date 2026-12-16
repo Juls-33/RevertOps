@@ -6,9 +6,9 @@ export function redactXml(xml) {
   return xml.replace(SECRET_TAGS, (_m, tag, attrs = '') => `<${tag}${attrs}>******</${tag}>`)
 }
 
-export default function XmlViewer({ xml }) {
+export default function XmlViewer({ xml, maxHeight = 360 }) {
   return (
-    <pre className="max-h-96 overflow-auto rounded-lg bg-slate-900 p-4 text-xs leading-relaxed text-slate-100">
+    <pre className="overflow-auto rounded-md border border-line bg-bg p-3 font-mono text-xs leading-relaxed text-muted" style={{ maxHeight }}>
       {redactXml(xml) || 'No configuration loaded.'}
     </pre>
   )

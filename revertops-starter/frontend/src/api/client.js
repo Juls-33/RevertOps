@@ -1,6 +1,6 @@
 // API client: one function per endpoint in docs/API_CONTRACT.md.
 // In MOCK mode it returns fake data; in LIVE mode it calls the backend via the Vite /api proxy.
-import { mockDevices, mockConfigXml, mockSnapshots, mockTransactions, mockAuditLogs } from './mockData'
+import { mockDevices, mockConfigXml, mockSnapshots, mockTransactions, mockAuditLogs, auditFor } from './mockData'
 
 const STORAGE_KEY = 'revertops-mock-mode'
 
@@ -98,7 +98,7 @@ export function getDeviceStatus(id) {
 }
 
 export function getDeviceConfig(id) {
-  if (isMockMode()) return mock({ device_id: id, xml: mockConfigXml, retrieved_at: new Date().toISOString() }, 500)
+  if (isMockMode()) return mock({ device_id: id, xml: mockConfigXml(id), retrieved_at: new Date().toISOString() }, 500)
   return request(`/devices/${encodeURIComponent(id)}/config`)
 }
 
@@ -120,7 +120,7 @@ export function getSnapshot(snapshotId) {
   if (isMockMode()) {
     const s = mockSnapshots.find(x => x.id === snapshotId)
     if (!s) return mockNotFound(`snapshot ${snapshotId}`)
-    return mock({ ...s, xml: mockConfigXml })
+    return mock({ ...s, xml: mockConfigXml(s.device_id) })
   }
   return request(`/snapshots/${encodeURIComponent(snapshotId)}`)
 }
@@ -129,11 +129,11 @@ export function getSnapshot(snapshotId) {
 export function submitChangeRequest(body) {
   if (isMockMode()) {
     // Mirrors the planned lab policy: eth2 must stay enabled, otherwise rollback.
-    const eth2 = body.operations?.[2]
-    const fail = eth2?.enabled === false
+    const fail = body.operations?.[2]?.enabled === false
+    const n = String(mockTransactions.length + 8).padStart(4, '0')
     const tx = {
-      id: 'tx-' + Date.now(), device_id: body.device_id, actor: body.actor, reason: body.reason,
-      status: fail ? 'ROLLED_BACK' : 'SUCCESS', snapshot_id: 'snap-' + Date.now(),
+      id: 'tx-' + n, device_id: body.device_id, actor: body.actor, reason: body.reason,
+      status: fail ? 'ROLLED_BACK' : 'SUCCESS', snapshot_id: 'snap-' + n,
       created_at: new Date().toISOString(),
       operations: [
         { index: 1, status: 'APPLIED' },
@@ -144,6 +144,8 @@ export function submitChangeRequest(body) {
       notification_status: fail ? 'SENT' : 'DISABLED',
     }
     mockTransactions.unshift(tx)
+    mockSnapshots.unshift({ id: tx.snapshot_id, device_id: tx.device_id, created_at: tx.created_at, checksum: Math.random().toString(16).slice(2, 10) })
+    mockAuditLogs.unshift(...auditFor(tx).reverse())
     return mock(tx, 2000)
   }
   return request('/change-requests', { method: 'POST', body, timeoutMs: 120000 })

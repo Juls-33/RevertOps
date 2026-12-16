@@ -1,5 +1,10 @@
-// MOCK DATA — fake responses shaped exactly like docs/API_CONTRACT.md.
-// These are examples only, NOT real test results from the lab.
+// MOCK DATA — fake responses shaped like docs/API_CONTRACT.md.
+// Examples only, NOT real test results from the lab. Times are relative to now
+// so the "today" numbers on the Overview have something to show.
+
+const now = Date.now()
+const ago = (minutes) => new Date(now - minutes * 60000).toISOString()
+const checksum = () => Math.random().toString(16).slice(2, 10)
 
 export const mockDevices = [
   { id: 'r1', name: 'R1', host: '127.0.0.1', port: 8301, model: 'notconf', reachable: true },
@@ -7,8 +12,10 @@ export const mockDevices = [
   { id: 'r3', name: 'R3', host: '127.0.0.1', port: 8303, model: 'notconf', reachable: null },
 ]
 
-export const mockConfigXml = `<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
+export function mockConfigXml(deviceId) {
+  return `<data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
   <lab xmlns="urn:revertops:lab">
+    <hostname>${deviceId.toUpperCase()}</hostname>
     <interface>
       <name>eth1</name>
       <description>Uplink</description>
@@ -21,38 +28,64 @@ export const mockConfigXml = `<data xmlns="urn:ietf:params:xml:ns:netconf:base:1
     </interface>
   </lab>
 </data>`
+}
 
-export const mockSnapshots = [
-  { id: 'snap-002', device_id: 'r1', created_at: '2026-12-15T06:10:00Z', checksum: 'b7e1c2d9' },
-  { id: 'snap-001', device_id: 'r1', created_at: '2026-12-15T06:00:00Z', checksum: 'a3f9e0c4' },
+const A = 'APPLIED'
+const ops = (...s) => s.map((status, i) => ({ index: i + 1, status }))
+
+// [id, device, actor, reason, status, notification, minutesAgo, operations, error]
+const rows = [
+  ['tx-0018', 'r1', 'jus', 'Uplink relabel and loopback', 'ROLLED_BACK', 'SENT', 6, ops(A, A, 'FAILED_VALIDATION'), 'eth2 must remain enabled'],
+  ['tx-0017', 'r2', 'verald', 'Maintenance window prep', 'SUCCESS', 'DISABLED', 21, ops(A, A, A), null],
+  ['tx-0016', 'r3', 'julius', 'Loopback for monitoring', 'FAILED_NO_CHANGE', 'DISABLED', 38, ops('NOT_RUN', 'NOT_RUN', 'NOT_RUN'), 'Running datastore is locked by another session'],
+  ['tx-0015', 'r1', 'sherwin', 'Policy test (negative case)', 'ROLLED_BACK', 'SENT', 70, ops(A, A, 'FAILED_VALIDATION'), 'eth2 must remain enabled'],
+  ['tx-0014', 'r2', 'julius', 'Session drop test', 'UNRESOLVED', 'FAILED', 107, ops(A, 'FAILED', 'NOT_RUN'), 'NETCONF session closed after a write'],
+  ['tx-0013', 'r3', 'jus', 'Description cleanup', 'SUCCESS', 'DISABLED', 148, ops(A, A, A), null],
+  ['tx-0012', 'r1', 'verald', 'Baseline change', 'SUCCESS', 'DISABLED', 183, ops(A, A, A), null],
+  ['tx-0011', 'r2', 'sherwin', 'Rollback rehearsal', 'ROLLED_BACK', 'SENT', 1500, ops(A, A, 'FAILED_VALIDATION'), 'eth2 must remain enabled'],
+  ['tx-0010', 'r1', 'jus', 'Loopback trial', 'SUCCESS', 'DISABLED', 1560, ops(A, A, A), null],
+  ['tx-0009', 'r3', 'julius', 'First lab change', 'SUCCESS', 'DISABLED', 2950, ops(A, A, A), null],
+  ['tx-0008', 'r2', 'verald', 'Connectivity check', 'SUCCESS', 'DISABLED', 5800, ops(A, A, A), null],
 ]
 
-export const mockTransactions = [
-  {
-    id: 'tx-002', device_id: 'r1', actor: 'lab-operator', reason: 'Successful change test',
-    status: 'SUCCESS', snapshot_id: 'snap-002', created_at: '2026-12-15T06:10:00Z',
-    operations: [
-      { index: 1, status: 'APPLIED' },
-      { index: 2, status: 'APPLIED' },
-      { index: 3, status: 'APPLIED' },
-    ],
-    rollback_verified: false, error: null, notification_status: 'DISABLED',
-  },
-  {
-    id: 'tx-001', device_id: 'r1', actor: 'lab-operator', reason: 'Maintenance test',
-    status: 'ROLLED_BACK', snapshot_id: 'snap-001', created_at: '2026-12-15T06:00:00Z',
-    operations: [
-      { index: 1, status: 'APPLIED' },
-      { index: 2, status: 'APPLIED' },
-      { index: 3, status: 'FAILED_VALIDATION' },
-    ],
-    rollback_verified: true, error: 'eth2 must remain enabled', notification_status: 'SENT',
-  },
-]
+export const mockTransactions = rows.map(([id, device_id, actor, reason, status, notification_status, mins, operations, error]) => ({
+  id, device_id, actor, reason, status,
+  snapshot_id: status === 'FAILED_NO_CHANGE' ? null : 'snap-' + id.slice(3),
+  created_at: ago(mins),
+  operations,
+  rollback_verified: status === 'ROLLED_BACK',
+  error,
+  notification_status,
+}))
 
-export const mockAuditLogs = [
-  { id: 'ev-004', transaction_id: 'tx-001', device_id: 'r1', event: 'ROLLBACK_VERIFIED', created_at: '2026-12-15T06:00:09Z', details: 'Managed state matches snapshot snap-001' },
-  { id: 'ev-003', transaction_id: 'tx-001', device_id: 'r1', event: 'VALIDATION_FAILED', created_at: '2026-12-15T06:00:06Z', details: 'eth2 must remain enabled' },
-  { id: 'ev-002', transaction_id: 'tx-001', device_id: 'r1', event: 'SNAPSHOT_CREATED', created_at: '2026-12-15T06:00:01Z', details: 'snap-001' },
-  { id: 'ev-001', transaction_id: 'tx-001', device_id: 'r1', event: 'TRANSACTION_STARTED', created_at: '2026-12-15T06:00:00Z', details: 'Maintenance test' },
-]
+export const mockSnapshots = mockTransactions
+  .filter(t => t.snapshot_id)
+  .map(t => ({ id: t.snapshot_id, device_id: t.device_id, created_at: t.created_at, checksum: checksum() }))
+
+// Audit events derived from the transactions above, newest first
+export const mockAuditLogs = []
+export function auditFor(t) {
+  const base = new Date(t.created_at).getTime()
+  const at = (s) => new Date(base + s * 1000).toISOString()
+  const ev = []
+  const add = (s, event, details) => ev.push({ id: `ev-${t.id}-${ev.length}`, transaction_id: t.id, device_id: t.device_id, event, created_at: at(s), details })
+  add(0, 'TRANSACTION_STARTED', t.reason)
+  if (t.status === 'FAILED_NO_CHANGE') {
+    add(1, 'LOCK_FAILED', t.error)
+  } else {
+    add(1, 'SNAPSHOT_CREATED', t.snapshot_id)
+    t.operations.forEach((o, i) => {
+      if (o.status === 'APPLIED') add(2 + i, 'OPERATION_APPLIED', `Operation ${o.index}`)
+      if (o.status === 'FAILED_VALIDATION') add(2 + i, 'VALIDATION_FAILED', t.error)
+      if (o.status === 'FAILED') add(2 + i, 'OPERATION_FAILED', t.error)
+    })
+    if (t.status === 'ROLLED_BACK') add(6, 'ROLLBACK_VERIFIED', `Managed state matches ${t.snapshot_id}`)
+    if (t.status === 'UNRESOLVED') add(6, 'ROLLBACK_UNVERIFIED', 'Could not confirm the original state')
+  }
+  add(8, 'TRANSACTION_FINISHED', t.status)
+  if (t.notification_status === 'SENT') add(9, 'NOTIFICATION_SENT', 'Webex incident delivered')
+  if (t.notification_status === 'FAILED') add(9, 'NOTIFICATION_FAILED', 'Webex returned 401')
+  return ev
+}
+mockTransactions.forEach(t => mockAuditLogs.push(...auditFor(t)))
+mockAuditLogs.sort((a, b) => b.created_at.localeCompare(a.created_at))
