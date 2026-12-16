@@ -3,7 +3,7 @@ import Header from './components/Header'
 import Overview from './pages/Overview'
 import Devices from './pages/Devices'
 import ChangeRequest from './pages/ChangeRequest'
-import Placeholder from './pages/Placeholder'
+import History from './pages/History'
 import { isMockMode, setMockMode } from './api/client'
 
 export default function App() {
@@ -22,7 +22,7 @@ export default function App() {
         {page === 'overview' && <Overview mock={mock} />}
         {page === 'devices' && <Devices mock={mock} />}
         {page === 'change' && <ChangeRequest mock={mock} />}
-        {page === 'history' && <Placeholder title="History & Snapshots" />}
+        {page === 'history' && <History mock={mock} />}
       </main>
     </div>
   )
