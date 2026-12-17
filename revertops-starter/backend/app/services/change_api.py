@@ -17,7 +17,7 @@ from lxml import etree
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AuditEvent, Device, Snapshot, Transaction
+from app.models import AuditEvent, Device, NotificationLog, Snapshot, Transaction
 from app.schemas import (AuditEventOut, ChangeRequestCreate, SnapshotDetailOut,
                          SnapshotMetaOut, TransactionResultOut)
 from app.services.adapter import AdapterError, AdapterRpcError
@@ -49,11 +49,39 @@ def _snapshot_view(row, detail=False):
     return SnapshotDetailOut(**data, managed_xml=row.managed_xml) if detail else SnapshotMetaOut(**data)
 
 
+def _stored_operations(row):
+    """Read canonical results or pre-consolidation request-only records without rewriting history."""
+    raw = json.loads(row.operations_json or "[]")
+    if all(isinstance(op, dict) and "index" in op and "status" in op for op in raw):
+        return raw, False
+    # Old orchestrator stored requested operations; derive only evidenced step results.
+    steps = [dict(index=i, status="PENDING") for i in range(1, len(raw) + 1)]
+    for ev in sorted(row.audit_events, key=lambda e: (e.created_at, e.id)):
+        if ev.event == "operation.applied":
+            try:
+                i = int(json.loads(ev.details)["step"]) - 1
+                if 0 <= i < len(steps):
+                    steps[i]["status"] = "APPLIED"
+            except (ValueError, TypeError, KeyError):
+                pass
+        elif ev.event == "operation.failed":
+            step = next((s for s in steps if s["status"] == "PENDING"), None)
+            if step is not None:
+                step["status"] = "FAILED"
+    return steps, True
+
+
 def _transaction_view(row):
+    steps, legacy = _stored_operations(row)
+    status = row.status if row.status != "PENDING" else "UNRESOLVED"
+    error = row.error
+    if legacy or row.status == "PENDING":
+        note = "Historical record from the retired transaction engine; not revalidated against current policy."
+        error = f"{error}; {note}" if error else note
     return TransactionResultOut(id=row.id, device_id=row.device_id, actor=row.actor,
-        reason=row.reason, status=row.status, snapshot_id=row.snapshot_id,
-        created_at=_utc(row.created_at), operations=json.loads(row.operations_json),
-        rollback_verified=row.rollback_verified, error=row.error,
+        reason=row.reason, status=status, snapshot_id=row.snapshot_id,
+        created_at=_utc(row.created_at), operations=steps,
+        rollback_verified=row.rollback_verified, error=error,
         notification_status=row.notification_status)
 
 
@@ -254,12 +282,23 @@ def build_change_router(adapter, seed_devices, notifier=None):
                 _event(db, device_id, event, detail, tid, created_at)
             _event(db, device_id, "TRANSACTION_FINISHED", status, tid)
             db.commit()
-            if notifier is not None:
+            # Incident delivery is separate from the already durable configuration result.
+            # Successful changes do not generate incident alerts.
+            if notifier is not None and status in {"ROLLED_BACK", "UNRESOLVED", "FAILED_NO_CHANGE"}:
+                row.notification_status = "PENDING"
+                delivery = NotificationLog(id=_id("notification"), transaction_id=tid,
+                                           status="PENDING", detail="Incident delivery pending")
+                db.add(delivery)
+                db.commit()
                 try:
                     notifier(row)
-                    row.notification_status = "SENT"
+                    row.notification_status = delivery.status = "SENT"
+                    delivery.detail = "Incident notification delivered"
                 except Exception:
-                    row.notification_status = "FAILED"
+                    row.notification_status = delivery.status = "FAILED"
+                    # Do not persist raw HTTP errors, URLs, or authentication data.
+                    delivery.detail = "Incident delivery failed; check Webex configuration or connectivity"
+                _event(db, device_id, "NOTIFICATION_" + delivery.status, delivery.detail, tid)
                 db.commit()
             return _transaction_view(row)
         finally:

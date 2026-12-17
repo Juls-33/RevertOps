@@ -180,7 +180,7 @@ def test_api_change_keeps_notifications_disabled_by_default(monkeypatch):
     # Send a normal, valid change request
     client = TestClient(app)
     resp = client.post(
-        "/api/changes",
+        "/api/change-requests",
         json={
             "device_id": "r1",
             "actor": "verald",
@@ -192,8 +192,9 @@ def test_api_change_keeps_notifications_disabled_by_default(monkeypatch):
             ],
         },
     )
-    assert resp.status_code == 201
-    assert resp.json()["status"] == "SUCCESS"
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ROLLED_BACK"
+    assert resp.json()["rollback_verified"] is True
     # _get_notifier() returned None, so the transaction records DISABLED
     # (not FAILED, which would mean it tried to send and couldn't)
     assert resp.json()["notification_status"] == "DISABLED"

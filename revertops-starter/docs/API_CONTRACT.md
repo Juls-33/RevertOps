@@ -1,6 +1,6 @@
-# API contract (v0.1 proposal)
+# API contract (canonical endpoints)
 
-Agree at kickoff; the lead owns revisions. Only `/api/health` exists in the starter. All other endpoints are planned. Vite proxies `/api` to localhost:8000. JSON; UTC ISO timestamps; IDs are strings; never return credentials. UI polls status/history every 5 seconds (avoid overlapping requests), and refetches after mutations. Disable submission while pending; no whole-page reload.
+Agree at kickoff; the lead owns revisions. The endpoints below are implemented; `/api/health` is also available. Vite proxies `/api` to localhost:8000. JSON; UTC ISO timestamps; IDs are strings; never return credentials. UI polls status/history every 5 seconds (avoid overlapping requests), and refetches after mutations. Disable submission while pending; no whole-page reload.
 
 | Method | Path | Response / request |
 |---|---|---|
@@ -30,7 +30,7 @@ For MVP seed R1/R2/R3 in backend; optional registration later must only permit a
 
 Third change deliberately violates a lab post-change policy that eth2 must remain enabled; it is a valid configuration edit but an invalid maintenance outcome. `enabled:true` is the successful scenario. Only predefined eth1/eth2/Loopback100 are allowed. Use Pydantic discriminated union, reject unknown fields, exact 3 ordered operations. Require nonblank actor/reason; actor is a self-reported label, not authenticated identity. For NETCONF RPC rejection after partial edits, integration tests can call the adapter with a deliberately invalid typed leaf in a separate test harness, not arbitrary XML via HTTP.
 
-Result example (HTTP 200 for a recorded transaction outcome; 422 invalid input, 404 unknown resource, 409 conflicting device transaction, 503 unavailable before start):
+Result example (HTTP 200 for a recorded transaction outcome; 422 invalid input, 404 unknown resource, 409 conflicting device transaction, 502 configuration retrieval failure, 503 manual snapshot unavailable; accepted pre-write transaction failures return 200 / FAILED_NO_CHANGE):
 
 ```json
 {"id":"tx-001","device_id":"r1","actor":"lab-operator","reason":"Maintenance test","status":"ROLLED_BACK","snapshot_id":"snap-001","created_at":"2026-12-15T06:00:00Z","operations":[{"index":1,"status":"APPLIED"},{"index":2,"status":"APPLIED"},{"index":3,"status":"FAILED_VALIDATION"}],"rollback_verified":true,"error":"eth2 must remain enabled","notification_status":"SENT"}
@@ -43,3 +43,7 @@ Terminal transaction statuses: SUCCESS, ROLLED_BACK, FAILED_NO_CHANGE (only if n
 `session(device)` context manager exposes `capabilities`, `lock_running()`, `unlock_running()`, `read_running_xml() -> str`, `read_managed() -> dict`, `apply(operation)`, `restore_managed(snapshot_xml)`, and `verify(expected_managed) -> bool`. Raise typed exceptions on RPC/transport failure. Snapshot must store original full running XML and parsed managed state before first write. XML must be constructed with lxml, namespace `urn:revertops:lab`, NETCONF config wrapper and explicit replace for managed subtree, not string concatenation or merge-only restore. Compare key-indexed interfaces, normalized boolean/IP values and missing nodes; compare ordered data appropriately. Restrict to writable-running capability unless team revises contract. Release device lock in finally and handle unlock failure separately. If session lost after a write, reconnect only if safe and re-establish lock; otherwise mark unresolved. No automatic blind retries. Serialize transactions per device in one backend process; do not use multiple Uvicorn workers.
 
 Mock fixture and real adapter must implement same contract. UI sample responses are examples only, not observed test results.
+
+## Incident notification policy
+
+Enable with `WEBEX_NOTIFICATIONS_ENABLED=true` (legacy `WEBEX_ENABLED` accepted only if the canonical flag is unset). Set `WEBEX_WEBHOOK_URL` or both `WEBEX_BOT_TOKEN` and `WEBEX_ROOM_ID` privately in the backend process environment. SUCCESS does not send an incident. ROLLED_BACK, UNRESOLVED and FAILED_NO_CHANGE are eligible. Persist the transaction outcome first, then PENDING and a delivery record before sending; persist SENT or FAILED separately. Do not retry automatically.
