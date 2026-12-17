@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getDevices, getDeviceStatus, getDeviceConfig, createSnapshot, getDeviceSnapshots } from '../api/client'
+import { getDevicesWithStatus, getDeviceConfig, createSnapshot, getDeviceSnapshots } from '../api/client'
 import { usePolling } from '../hooks/usePolling'
 import { Card, Chip, Button, Table, Th, Td, Row, Empty, ErrorNote, Loading, Drawer } from '../components/ui'
 import XmlViewer from '../components/XmlViewer'
@@ -8,7 +8,7 @@ import { reach } from '../lib/status'
 import { dateTime } from '../lib/format'
 
 export default function Devices({ route, navigate, mock }) {
-  const devices = usePolling(getDevices, 5000, [mock])
+  const devices = usePolling(getDevicesWithStatus, 5000, [mock])
   const selected = devices.data?.find(d => d.id === route.id)
 
   return (
@@ -17,7 +17,7 @@ export default function Devices({ route, navigate, mock }) {
         <Card className="min-w-0">
           <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
             <h2 className="text-[13px] font-medium text-fg">Lab devices</h2>
-            <span className="text-xs text-subtle">Auto-refresh 5s</span>
+            <span className="text-xs text-subtle">Checks every 5s when idle</span>
           </div>
           {devices.loading && !devices.data && <Loading />}
           {devices.error && <div className="p-4"><ErrorNote error={devices.error} /></div>}
@@ -54,7 +54,6 @@ export default function Devices({ route, navigate, mock }) {
 }
 
 function DeviceDetail({ device, mock, navigate }) {
-  const status = usePolling(() => getDeviceStatus(device.id), 5000, [device.id, mock])
   const snaps = usePolling(() => getDeviceSnapshots(device.id), 5000, [device.id, mock])
   const [config, setConfig] = useState(null)
   const [configState, setConfigState] = useState({ loading: false, error: null })
@@ -76,14 +75,13 @@ function DeviceDetail({ device, mock, navigate }) {
     <>
       <div className="flex flex-col gap-2.5">
         <h2 className="text-lg font-semibold text-fg">{device.name}</h2>
-        <div>{status.data ? <Chip s={reach(status.data.reachable)} /> : <Chip s={reach(device.reachable)} />}</div>
+        <div><Chip s={reach(device.reachable)} /></div>
         <dl className="grid grid-cols-[96px_1fr] gap-y-2.5 text-[13px]">
           <dt className="text-subtle">Address</dt><dd className="font-mono text-xs text-fg">{device.host}:{device.port}</dd>
           <dt className="text-subtle">Model</dt><dd className="text-fg">{device.model}</dd>
-          <dt className="text-subtle">Checked</dt><dd className="font-mono text-xs text-fg">{status.data ? dateTime(status.data.checked_at) : '—'}</dd>
+          <dt className="text-subtle">Checked</dt><dd className="font-mono text-xs text-fg">{device.checked_at ? dateTime(device.checked_at) : '—'}</dd>
         </dl>
-        {status.data?.error && <p className="text-xs text-bad">{status.data.error}</p>}
-        <ErrorNote error={status.error} />
+        {device.status_error && <p className="text-xs text-bad">{device.status_error}</p>}
       </div>
 
       <div className="flex flex-col gap-2 border-t border-line pt-4">

@@ -1,4 +1,4 @@
-import { getHealth, getDevices, getChangeRequests } from '../api/client'
+import { getHealth, getDevicesWithStatus, getChangeRequests } from '../api/client'
 import { usePolling } from '../hooks/usePolling'
 import { Card, Chip, ToneText, Button, Table, Th, Td, Row, Empty, ErrorNote, Loading } from '../components/ui'
 import { Sparkline, MiniBars } from '../components/Charts'
@@ -31,7 +31,7 @@ function Stat({ label, value, extra, foot, loading }) {
 
 export default function Overview({ navigate, mock }) {
   const health = usePolling(getHealth, 5000, [mock])
-  const devices = usePolling(getDevices, 5000, [mock])
+  const devices = usePolling(getDevicesWithStatus, 5000, [mock])
   const txs = usePolling(getChangeRequests, 5000, [mock])
 
   const list = txs.data || []
@@ -47,6 +47,7 @@ export default function Overview({ navigate, mock }) {
   const failed = lastWeek.filter(t => t.notification_status === 'FAILED').length
   const reachable = devices.data?.filter(d => d.reachable === true).length ?? 0
   const unchecked = devices.data?.filter(d => d.reachable == null).map(d => d.name) ?? []
+  const unreachable = devices.data?.filter(d => d.reachable === false).length ?? 0
 
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-5 p-5">
@@ -56,7 +57,7 @@ export default function Overview({ navigate, mock }) {
           extra={<div className="flex gap-1 pb-1.5" aria-hidden="true">{devices.data?.map(d => (
             <span key={d.id} className={`h-1.5 w-[18px] rounded-sm ${d.reachable === true ? 'bg-ok' : d.reachable === false ? 'bg-bad' : 'bg-warn'}`} />
           ))}</div>}
-          foot={devices.error ? 'Could not load devices' : unchecked.length ? `${unchecked.join(', ')} not checked yet` : 'All devices answered'} />
+          foot={devices.error ? 'Could not load devices' : !devices.data ? 'Checking devices…' : unreachable || unchecked.length ? `${unreachable} unreachable · ${unchecked.length} unknown` : 'All devices answered'} />
         <Stat label="Change requests today" loading={!txs.data} value={today}
           extra={<Sparkline values={daily} />}
           foot={!txs.data ? (txs.error ? 'Could not load change requests' : ' ') : <><span className={diff > 0 ? 'text-ok' : diff < 0 ? 'text-bad' : ''}>{diff > 0 ? '+' : ''}{diff}</span> vs yesterday</>} />
@@ -114,6 +115,7 @@ export default function Overview({ navigate, mock }) {
                   <span>
                     <span className="block text-[13px] font-medium text-fg">{d.name}</span>
                     <span className="block font-mono text-xs text-subtle">{d.host}:{d.port}</span>
+                    <span className="block text-[11px] text-subtle">{d.checked_at ? `Checked ${time(d.checked_at)}` : 'Status not confirmed'}</span>
                   </span>
                   <Chip s={reach(d.reachable)} />
                 </button>

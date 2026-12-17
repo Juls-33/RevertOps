@@ -2,4 +2,4 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 def test_health():
-    assert TestClient(app).get('/api/health').json() == {'status': 'ok', 'stage': 'starter'}
+    assert TestClient(app).get('/api/health').json() == {'status': 'ok', 'stage': 'core', 'adapter_mode': 'fake'}

@@ -228,5 +228,7 @@ class RealNetconfAdapter:
                 if primary is None:
                     raise cleanup
                 # Preserve the original failure but do not hide cleanup failure.
-                primary.add_note(str(cleanup))
+                add_note = getattr(primary, 'add_note', None)
+                if callable(add_note):
+                    add_note(str(cleanup))
                 log.warning('%s: NETCONF cleanup also failed', device_id)

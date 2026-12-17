@@ -1,6 +1,6 @@
 name: revertops-lab
 x-device: &device
-  image: ghcr.io/notconf/notconf:latest
+  image: ghcr.io/notconf/notconf@sha256:ed86a76cd659c3214fda44b5fc01ea38710d3205cf84facda891d76899c22d5b
   volumes:
     - ./lab/yang-modules:/yang-modules
 services:

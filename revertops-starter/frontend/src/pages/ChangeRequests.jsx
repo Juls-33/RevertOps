@@ -31,7 +31,7 @@ export default function ChangeRequests({ route, navigate, mock, operator, onOper
           {txs.error && <div className="p-4"><ErrorNote error={txs.error} /></div>}
           {txs.data && rows.length === 0 && (
             list.length === 0
-              ? <Empty title="No change requests yet" hint="Each request backs up the device, applies 3 changes and rolls back on failure.">
+              ? <Empty title="No change requests yet" hint="Each request backs up the device, applies 3 changes and attempts verified recovery on failure.">
                   <Button variant="primary" onClick={() => navigate('changes', { mode: 'new' })}><Icon name="plus" size={14} />New change</Button>
                 </Empty>
               : <Empty title="Nothing with this status" hint="Try another filter." />
@@ -65,7 +65,8 @@ export default function ChangeRequests({ route, navigate, mock, operator, onOper
 
       {route.mode === 'new' ? (
         <Drawer title="New change" onClose={() => navigate('changes')}>
-          <NewChangeForm key={String(mock)} mock={mock} initialDevice={route.device} operator={operator} onOperator={onOperator}
+          <NewChangeForm key={String(mock)} mock={mock} initialDevice={route.device} operator={operator} onOperator={onOperator} transactions={list}
+            onReview={() => { txs.refresh(); navigate('changes') }}
             onDone={tx => { txs.refresh(); navigate('changes', { id: tx.id }) }} />
         </Drawer>
       ) : route.id ? (

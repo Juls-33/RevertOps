@@ -17,7 +17,7 @@ from app.models import Device
 from app.schemas import DeviceConfigOut, DeviceOut, DeviceStatusOut
 from app.services.adapter import AdapterError, FakeNetconfAdapter
 from app.services.change_api import build_change_router
-from app.services.netconf_client import RealNetconfAdapter
+from app.services.netconf_client import LAB_ENDPOINTS, RealNetconfAdapter
 from app.services.webex import send_webex_notification
 
 # Shared adapter holding device state for r1, r2, r3.
@@ -51,38 +51,18 @@ def _utc_now() -> datetime:
 
 def seed_devices(db: Session) -> None:
     """Insert default lab routers (r1, r2, r3) if they aren't in the DB yet."""
-    # Host/port can be overridden per router with environment variables
-    # (e.g. REVERTOPS_R1_HOST); otherwise local defaults are used.
-    defaults = [
-        {
-            "id": "r1",
-            "name": "Router R1",
-            "host": os.getenv("REVERTOPS_R1_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R1_PORT", "1830")),
-            "model": "revertops-lab",
-        },
-        {
-            "id": "r2",
-            "name": "Router R2",
-            "host": os.getenv("REVERTOPS_R2_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R2_PORT", "1831")),
-            "model": "revertops-lab",
-        },
-        {
-            "id": "r3",
-            "name": "Router R3",
-            "host": os.getenv("REVERTOPS_R3_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R3_PORT", "1832")),
-            "model": "revertops-lab",
-        },
-    ]
+    # The adapter connects to fixed loopback endpoints, so inventory must match.
+    # Repair stale host/port metadata without changing any history or snapshots.
     changed = False
-    for item in defaults:
-        # db.get looks up by primary key; None means the router isn't there yet
-        if db.get(Device, item["id"]) is None:
-            db.add(Device(**item))  # **item turns the dict into keyword arguments
+    for device_id, endpoint in LAB_ENDPOINTS.items():
+        device = db.get(Device, device_id)
+        if device is None:
+            db.add(Device(id=device_id, name=f"Router {device_id.upper()}",
+                          host=endpoint.host, port=endpoint.port, model="revertops-lab"))
             changed = True
-    # Only commit if something was actually added
+        elif (device.host, device.port) != (endpoint.host, endpoint.port):
+            device.host, device.port = endpoint.host, endpoint.port
+            changed = True
     if changed:
         db.commit()
 
@@ -114,7 +94,7 @@ app = FastAPI(title="RevertOps", version="0.1.0", lifespan=lifespan)
 @app.get("/api/health")
 def health():
     """Simple liveness check."""
-    return {"status": "ok", "stage": "starter"}
+    return {"status": "ok", "stage": "core", "adapter_mode": adapter_mode}
 
 
 @app.get("/api/devices", response_model=list[DeviceOut])

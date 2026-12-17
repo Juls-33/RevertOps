@@ -14,6 +14,8 @@ os.environ["REVERTOPS_DATABASE_URL"] = "sqlite:///" + _db.as_posix()
 os.environ["REVERTOPS_ADAPTER_MODE"] = "fake"
 os.environ["WEBEX_NOTIFICATIONS_ENABLED"] = "false"
 os.environ["WEBEX_ENABLED"] = "false"
+for _key in ("WEBEX_BOT_TOKEN", "WEBEX_ROOM_ID", "WEBEX_WEBHOOK_URL"):
+    os.environ[_key] = ""
 
 @pytest.fixture(scope="session", autouse=True)
 def verify_isolated_test_environment():
