@@ -192,3 +192,7 @@ def get_device_config(device_id: str, db: Session = Depends(get_db)) -> DeviceCo
         device.last_error = str(exc)
         db.commit()
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+from app.services.change_api import build_change_router
+
+app.include_router(build_change_router(adapter, seed_devices))

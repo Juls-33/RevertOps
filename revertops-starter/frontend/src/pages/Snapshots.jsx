@@ -78,7 +78,10 @@ function SnapshotDetail({ id, mock }) {
       </dl>
       <div className="flex flex-col gap-2 border-t border-line pt-4">
         <p className="text-xs text-subtle">Saved configuration</p>
-        <XmlViewer xml={s.xml} maxHeight={480} />
+        <XmlViewer 
+          xml={s.managed_xml ?? s.xml}
+          maxHeight={480}
+        />
       </div>
     </>
   )
