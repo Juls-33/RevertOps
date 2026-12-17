@@ -19,13 +19,27 @@ from app.database import Base, SessionLocal, engine, get_db
 from app.models import Device                      # the Device database table
 from app.schemas import DeviceConfigOut, DeviceOut, DeviceStatusOut  # response shapes
 from app.services.adapter import AdapterError, FakeNetconfAdapter
+from app.services.netconf_client import RealNetconfAdapter
 
 # Create the web app. title/version show up in the auto-generated docs at /docs
 app = FastAPI(title="RevertOps", version="0.1.0")
 
 # One shared fake adapter for the whole app. It holds the state of the
 # pretend routers r1, r2, r3 in memory.
-adapter = FakeNetconfAdapter()
+adapter_mode = os.getenv(
+    "REVERTOPS_ADAPTER_MODE", "fake"
+).strip().lower()
+
+if adapter_mode == "real":
+    adapter = RealNetconfAdapter()
+elif adapter_mode == "fake":
+    adapter = FakeNetconfAdapter()
+else:
+    raise ValueError(
+        f"Unsupported adapter mode: {adapter_mode}"
+    )
+
+print(f"[RevertOps] Adapter mode: {adapter_mode}")
 
 
 def _utc_now() -> datetime:
@@ -43,22 +57,22 @@ def seed_devices(db: Session) -> None:
             "id": "r1",
             "name": "Router R1",
             "host": os.getenv("REVERTOPS_R1_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R1_PORT", "8301")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R1_PORT", "1830")),
+            "model": "revertops-lab",
         },
         {
             "id": "r2",
             "name": "Router R2",
             "host": os.getenv("REVERTOPS_R2_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R2_PORT", "8302")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R2_PORT", "1831")),
+            "model": "revertops-lab",
         },
         {
             "id": "r3",
             "name": "Router R3",
             "host": os.getenv("REVERTOPS_R3_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R3_PORT", "8303")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R3_PORT", "1832")),
+            "model": "revertops-lab",
         },
     ]
     changed = False
