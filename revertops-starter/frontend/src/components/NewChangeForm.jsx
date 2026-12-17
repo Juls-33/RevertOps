@@ -14,6 +14,7 @@ function validate(f) {
   if (!IPV4.test(f.ipv4.trim())) e.ipv4 = 'Enter a valid IPv4 address.'
   const p = Number(f.prefix_length)
   if (!Number.isInteger(p) || p < 1 || p > 32) e.prefix_length = '1 to 32.'
+  if (f.description.trim().length > 128) e.description = 'Maximum of 128 characters.';
   return e
 }
 
