@@ -2,7 +2,7 @@
 RevertOps API.
 
 Provides device inspection plus transaction execution, snapshot inspection,
-and audit event querying over the fake NETCONF adapter and SQLite store.
+and audit event querying over the NETCONF adapter and SQLite store.
 """
 
 from contextlib import asynccontextmanager
@@ -28,12 +28,26 @@ from app.schemas import (                                          # request/res
     TransactionResultOut,
 )
 from app.services.adapter import AdapterError, FakeNetconfAdapter
+from app.services.netconf_client import RealNetconfAdapter
 from app.services.orchestrator import execute_change          # the transaction engine
 from app.services.webex import send_webex_notification
 
-# Shared fake NETCONF adapter holding in-memory state for r1, r2, r3.
-# Created once, so every request sees the same pretend routers.
-adapter = FakeNetconfAdapter()
+# Shared adapter holding device state for r1, r2, r3.
+adapter_mode = os.getenv(
+    "REVERTOPS_ADAPTER_MODE", "fake"
+).strip().lower()
+
+if adapter_mode == "real":
+    adapter = RealNetconfAdapter()
+elif adapter_mode == "fake":
+    adapter = FakeNetconfAdapter()
+else:
+    raise ValueError(
+        f"Unsupported adapter mode: {adapter_mode}"
+    )
+
+print(f"[RevertOps] Adapter mode: {adapter_mode}")
+
 
 def _get_notifier():
     """Return the Webex notifier only when explicitly enabled via env var."""
@@ -64,22 +78,22 @@ def seed_devices(db: Session) -> None:
             "id": "r1",
             "name": "Router R1",
             "host": os.getenv("REVERTOPS_R1_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R1_PORT", "8301")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R1_PORT", "1830")),
+            "model": "revertops-lab",
         },
         {
             "id": "r2",
             "name": "Router R2",
             "host": os.getenv("REVERTOPS_R2_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R2_PORT", "8302")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R2_PORT", "1831")),
+            "model": "revertops-lab",
         },
         {
             "id": "r3",
             "name": "Router R3",
             "host": os.getenv("REVERTOPS_R3_HOST", "127.0.0.1"),
-            "port": int(os.getenv("REVERTOPS_R3_PORT", "8303")),
-            "model": "ceos-lab",
+            "port": int(os.getenv("REVERTOPS_R3_PORT", "1832")),
+            "model": "revertops-lab",
         },
     ]
     changed = False

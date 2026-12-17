@@ -41,7 +41,7 @@ class SetDescriptionOp(StrictModel):
     """Change the description text on an interface."""
     type: Literal["set_description"]          # label for this operation
     interface: Literal["eth1", "eth2"]        # only these two are allowed
-    description: str = Field(..., min_length=1, max_length=255)  # 1-255 chars
+    description: str = Field(..., min_length=1, max_length=128)  # 1-128 chars
 
     @field_validator("description")
     @classmethod
