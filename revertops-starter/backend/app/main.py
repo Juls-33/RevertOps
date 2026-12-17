@@ -28,6 +28,7 @@ from app.schemas import (                                          # request/res
     TransactionResultOut,
 )
 from app.services.adapter import AdapterError, FakeNetconfAdapter
+from app.services.change_api import build_change_router
 from app.services.netconf_client import RealNetconfAdapter
 from app.services.orchestrator import execute_change          # the transaction engine
 from app.services.webex import send_webex_notification
@@ -330,37 +331,6 @@ def get_transaction(
 
 
 # ---------------------------------------------------------------------------
-# SNAPSHOT ENDPOINTS
-# ---------------------------------------------------------------------------
-
-@app.get("/api/snapshots", response_model=list[SnapshotMetaOut])
-def list_snapshots(
-    device_id: str | None = None,
-    db: Session = Depends(get_db),
-) -> list[SnapshotMetaOut]:
-    """List pre-change snapshot metadata, optionally filtered by device_id."""
-    # The list returns metadata only (id, time, checksum), not the XML,
-    # which keeps responses small. Use the detail endpoint below for the XML.
-    query = db.query(Snapshot).order_by(Snapshot.created_at.desc())
-    if device_id is not None:
-        query = query.filter(Snapshot.device_id == device_id)
-    snaps = query.all()
-    return [SnapshotMetaOut.model_validate(s) for s in snaps]
-
-
-@app.get("/api/snapshots/{snapshot_id}", response_model=SnapshotDetailOut)
-def get_snapshot(
-    snapshot_id: str,
-    db: Session = Depends(get_db),
-) -> SnapshotDetailOut:
-    """Fetch full details (including managed_xml) for a snapshot."""
-    snap = db.get(Snapshot, snapshot_id)
-    if snap is None:
-        raise HTTPException(status_code=404, detail="Snapshot not found")
-    return SnapshotDetailOut.model_validate(snap)
-
-
-# ---------------------------------------------------------------------------
 # AUDIT LOG ENDPOINT
 # ---------------------------------------------------------------------------
 
@@ -379,3 +349,6 @@ def list_audit_events(
         query = query.filter(AuditEvent.device_id == device_id)
     events = query.all()
     return [AuditEventOut.model_validate(e) for e in events]
+
+
+app.include_router(build_change_router(adapter, seed_devices, notifier=_get_notifier()))

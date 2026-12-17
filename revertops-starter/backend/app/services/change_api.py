@@ -97,7 +97,7 @@ def _apply_expected(expected, op):
         expected[name]["enabled"] = op["enabled"]
 
 
-def build_change_router(adapter, seed_devices):
+def build_change_router(adapter, seed_devices, notifier=None):
     router = APIRouter(prefix="/api")
     locks = {f"r{i}": Lock() for i in (1, 2, 3)}
 
@@ -254,6 +254,13 @@ def build_change_router(adapter, seed_devices):
                 _event(db, device_id, event, detail, tid, created_at)
             _event(db, device_id, "TRANSACTION_FINISHED", status, tid)
             db.commit()
+            if notifier is not None:
+                try:
+                    notifier(row)
+                    row.notification_status = "SENT"
+                except Exception:
+                    row.notification_status = "FAILED"
+                db.commit()
             return _transaction_view(row)
         finally:
             lock.release()
