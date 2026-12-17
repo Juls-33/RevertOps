@@ -167,43 +167,71 @@ class FakeNetconfSession:
         else:
             raise AdapterRpcError(f"Unsupported operation type: {op_type}")
 
+    # Drop-in replacement for the method inside FakeNetconfSession
+    # (indentation kept so it pastes straight into the class).
+
     def restore_managed(self, snapshot_xml: str) -> None:
         """ROLLBACK: put the device back to what a saved XML snapshot says."""
+        # Simulated failure switch, used by tests to check error handling
         if self._state.fail_restore:
             raise AdapterRpcError(f"Failed to restore managed subtree on {self._state.device_id}")
 
-        # Parse the snapshot text back into an XML tree
+        # Step 1: turn the snapshot text back into an XML tree.
+        # If the text isn't valid XML, report it as an adapter error instead of
+        # letting a raw lxml exception escape.
         try:
             root = etree.fromstring(snapshot_xml.encode("utf-8"))
         except etree.XMLSyntaxError as exc:
             raise AdapterRpcError("Invalid snapshot XML") from exc
 
-        # Find every <interface> node. First try with the lab namespace...
+        # Step 2: find every <interface> node.
+        # The snapshot XML declares a default namespace, so once it's parsed
+        # every tag lives in LAB_NS. xpath needs a prefix for that namespace,
+        # so we map "lab" -> LAB_NS and write "lab:" in front of each tag name.
         ns = {"lab": LAB_NS}
         iface_nodes = root.xpath(".//lab:managed-interfaces/lab:interface", namespaces=ns)
-        # ...and fall back to no namespace if none were found.
+
+        # Remember WHICH style matched, because the tag lookups below must use
+        # the same style (with "lab:" prefixes or without).
+        has_ns = bool(iface_nodes)
+
+        # Fallback: if nothing matched, try plain tags with no namespace
+        # (e.g. a hand-written snapshot that doesn't declare one).
         if not iface_nodes:
             iface_nodes = root.xpath(".//managed-interfaces/interface")
 
-        # Rebuild the interfaces dict from the XML
+        def _text(parent: etree._Element, path: str) -> str | None:
+            """Read the text of a child tag, using the namespace style that matched."""
+            if not has_ns:
+                # No namespace: plain lookup, e.g. "ipv4/address"
+                return parent.findtext(path)
+            # Namespaced: put "lab:" before every part of the path, so
+            # "ipv4/address" becomes "lab:ipv4/lab:address"
+            ns_path = "/".join(f"lab:{part}" for part in path.split("/"))
+            return parent.findtext(ns_path, namespaces=ns)
+
+        # Step 3: rebuild the interfaces dict from the XML, one node at a time
         restored: dict[str, dict[str, Any]] = {}
         for node in iface_nodes:
-            name_text = node.findtext("name")
+            name_text = _text(node, "name")
             if not name_text:
-                continue  # skip interfaces with no name
-            desc_text = node.findtext("description")
-            # Missing <enabled> defaults to "true"
-            enabled_text = (node.findtext("enabled") or "true").strip().lower()
-            addr_text = node.findtext("ipv4/address")
-            prefix_text = node.findtext("ipv4/prefix-length")
+                continue  # skip any interface that has no name
+            desc_text = _text(node, "description")
+            # A missing <enabled> tag is treated as "true"
+            enabled_text = (_text(node, "enabled") or "true").strip().lower()
+            addr_text = _text(node, "ipv4/address")
+            prefix_text = _text(node, "ipv4/prefix-length")
             restored[name_text.strip()] = {
                 "description": desc_text,
                 "enabled": enabled_text == "true",  # "true" -> True, anything else -> False
                 "ipv4": addr_text.strip() if addr_text else None,
+                # XML text is always a string, so convert the prefix back to an int
                 "prefix_length": int(prefix_text) if prefix_text else None,
             }
 
-        # Replace the device's interfaces with the restored version
+        # Step 4: replace the device's interfaces with the restored version.
+        # This overwrites the whole dict, so any interface missing from the
+        # snapshot is removed from the device.
         self._state.interfaces = restored
 
     def verify(self, expected_managed: dict[str, dict[str, Any]]) -> bool:
