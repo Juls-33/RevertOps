@@ -82,7 +82,7 @@ def send_webex_notification(
 ) -> None:
     """
     Send a transaction notification to Webex via incoming webhook or Bot Messages API.
-    Intended to be passed as `notifier=send_webex_notification` into `execute_change()`.
+    Intended for the canonical `build_change_router(..., notifier=send_webex_notification)`.
     """
     # Work out each setting: an argument passed in wins; otherwise fall back to
     # the environment variable (empty string if unset). .strip() removes stray
