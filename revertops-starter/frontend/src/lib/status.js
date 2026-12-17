@@ -3,7 +3,7 @@
 export const TX = {
   SUCCESS: { label: 'Success', tone: 'ok', summary: 'All three changes were applied and verified against the expected values.' },
   ROLLED_BACK: { label: 'Rolled back', tone: 'warn', summary: 'A change failed, so the device was restored to its snapshot and the restore was verified.' },
-  UNRESOLVED: { label: 'Unresolved', tone: 'bad', summary: 'The original state could not be confirmed after a write. Check the device before making more changes.' },
+  UNRESOLVED: { label: 'Unresolved', tone: 'bad', summary: 'The request may still be running, interrupted, or recovery could not be verified. Check the outcome and device before making more changes.' },
   FAILED_NO_CHANGE: { label: 'No change', tone: 'neu', summary: 'The request stopped before any write, so the device configuration is unchanged.' },
 }
 
@@ -18,6 +18,7 @@ export const OP = {
   APPLIED: { label: 'Applied', tone: 'ok' },
   FAILED_VALIDATION: { label: 'Failed check', tone: 'warn' },
   FAILED: { label: 'Failed', tone: 'bad' },
+  PENDING: { label: 'Not confirmed', tone: 'neu' },
   NOT_RUN: { label: 'Not run', tone: 'neu' },
 }
 
@@ -26,7 +27,7 @@ export const OP_NAMES = { 1: 'eth1 description', 2: 'Loopback100 IPv4', 3: 'eth2
 export function reach(reachable) {
   if (reachable === true) return { label: 'Reachable', tone: 'ok' }
   if (reachable === false) return { label: 'Unreachable', tone: 'bad' }
-  return { label: 'Not checked', tone: 'neu' }
+  return { label: 'Unknown', tone: 'neu' }
 }
 
 // Unknown status from the backend: show it as-is in grey instead of crashing.

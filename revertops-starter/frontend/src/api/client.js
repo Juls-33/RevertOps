@@ -3,32 +3,37 @@
 import { mockDevices, mockConfigXml, mockSnapshots, mockTransactions, mockAuditLogs, auditFor } from './mockData'
 
 const STORAGE_KEY = 'revertops-mock-mode'
+let sessionMockPreference = null
 
-// Mock is ON by default unless VITE_USE_MOCK=false. The header toggle can override it.
+// Live API is the default. Explicit environment/browser preferences can enable sample data.
 export function isMockMode() {
+  if (sessionMockPreference !== null) return sessionMockPreference
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved !== null) return saved === 'true'
   } catch { /* storage unavailable */ }
-  return import.meta.env.VITE_USE_MOCK !== 'false'
+  return import.meta.env.VITE_USE_MOCK === 'true'
 }
 
 export function setMockMode(on) {
+  sessionMockPreference = Boolean(on)
   try { localStorage.setItem(STORAGE_KEY, String(on)) } catch { /* ignore */ }
 }
 
 // Error with the HTTP status so screens can show the right message (404, 409, 422, 503...).
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, outcomeUnknown = false) {
     super(message)
     this.status = status
+    this.outcomeUnknown = outcomeUnknown
   }
 }
 
 export function describeError(err) {
   if (!(err instanceof ApiError)) return err?.message || 'Unexpected error'
+  if (err.outcomeUnknown) return 'Request outcome is not confirmed. Check the relevant history and device state before retrying.'
   switch (err.status) {
-    case 0: return 'Cannot reach the backend. Is it running?'
+    case 0: return err.message === 'Request timed out' ? 'Request timed out. Check backend/device availability.' : 'Cannot reach the backend. Is it running?'
     case 404: return 'Not found: ' + err.message
     case 409: return 'Device is busy with another change. Try again shortly.'
     case 422: return 'Invalid input: ' + err.message
@@ -43,28 +48,33 @@ export function describeError(err) {
 async function request(path, { method = 'GET', body, timeoutMs = 15000 } = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
-  let res
+  const mutation = method !== 'GET' && method !== 'HEAD'
   try {
-    res = await fetch('/api' + path, {
+    const res = await fetch('/api' + path, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
+    let data = null
+    try { data = await res.json() } catch (e) {
+      if (e.name === 'AbortError') throw e
+      if (res.ok) throw new ApiError(res.status, 'Invalid API response', mutation)
+    }
+    if (!res.ok) {
+      const detail = data?.detail
+      const msg = Array.isArray(detail) ? detail.map(d => d.msg).join('; ') : detail || res.statusText
+      // A timeout/proxy/server failure does not establish whether a write occurred.
+      throw new ApiError(res.status, msg, mutation && (res.status >= 500 || res.status === 408))
+    }
+    if (data === null) throw new ApiError(res.status, 'Empty API response', mutation)
+    return data
   } catch (e) {
-    throw new ApiError(0, e.name === 'AbortError' ? 'Request timed out' : 'Network error')
+    if (e instanceof ApiError) throw e
+    throw new ApiError(0, e.name === 'AbortError' ? 'Request timed out' : 'Network error', mutation)
   } finally {
     clearTimeout(timer)
   }
-  let data = null
-  try { data = await res.json() } catch { /* empty or non-JSON body */ }
-  if (!res.ok) {
-    // FastAPI puts messages in "detail" (a string, or a list for 422 validation errors)
-    const detail = data?.detail
-    const msg = Array.isArray(detail) ? detail.map(d => d.msg).join('; ') : detail || res.statusText
-    throw new ApiError(res.status, msg)
-  }
-  return data
 }
 
 // Fake network delay so loading states are visible in mock mode
@@ -81,11 +91,25 @@ function mockNotFound(what) {
 // ---------- Endpoints ----------
 
 export function getHealth() {
-  return isMockMode() ? mock({ status: 'ok', stage: 'mock' }, 100) : request('/health')
+  return isMockMode() ? mock({ status: 'ok', stage: 'mock', adapter_mode: 'mock' }, 100) : request('/health')
 }
 
 export function getDevices() {
   return isMockMode() ? mock(mockDevices) : request('/devices')
+}
+
+// Poll actual status for each device; inventory alone only contains cached reachability.
+// Independent checks can run in parallel. A failed HTTP probe is unknown, not proof of unreachability.
+export async function getDevicesWithStatus() {
+  const devices = await getDevices()
+  return Promise.all(devices.map(async device => {
+    try {
+      const status = await getDeviceStatus(device.id)
+      return { ...device, reachable: status.reachable, checked_at: status.checked_at, status_error: status.error }
+    } catch (error) {
+      return { ...device, reachable: null, checked_at: null, status_error: describeError(error) }
+    }
+  }))
 }
 
 export function getDeviceStatus(id) {
@@ -94,12 +118,12 @@ export function getDeviceStatus(id) {
     if (!d) return mockNotFound(`device ${id}`)
     return mock({ id, reachable: d.reachable, checked_at: new Date().toISOString(), error: d.reachable === false ? 'Connection refused' : null })
   }
-  return request(`/devices/${encodeURIComponent(id)}/status`)
+  return request(`/devices/${encodeURIComponent(id)}/status`, { timeoutMs: 60000 })
 }
 
 export function getDeviceConfig(id) {
   if (isMockMode()) return mock({ device_id: id, xml: mockConfigXml(id), retrieved_at: new Date().toISOString() }, 500)
-  return request(`/devices/${encodeURIComponent(id)}/config`)
+  return request(`/devices/${encodeURIComponent(id)}/config`, { timeoutMs: 60000 })
 }
 
 export function createSnapshot(id) {
@@ -126,7 +150,7 @@ export function getSnapshot(snapshotId) {
 }
 
 // Synchronous on the backend: can take a while, so allow up to 120 s.
-export function submitChangeRequest(body) {
+export async function submitChangeRequest(body) {
   if (isMockMode()) {
     // Mirrors the planned lab policy: eth2 must stay enabled, otherwise rollback.
     const fail = body.operations?.[2]?.enabled === false
@@ -148,7 +172,11 @@ export function submitChangeRequest(body) {
     mockAuditLogs.unshift(...auditFor(tx).reverse())
     return mock(tx, 2000)
   }
-  return request('/change-requests', { method: 'POST', body, timeoutMs: 120000 })
+  const tx = await request('/change-requests', { method: 'POST', body, timeoutMs: 120000 })
+  if (!tx?.id || !['SUCCESS', 'ROLLED_BACK', 'FAILED_NO_CHANGE', 'UNRESOLVED'].includes(tx.status)) {
+    throw new ApiError(200, 'Unrecognized transaction response', true)
+  }
+  return tx
 }
 
 export function getChangeRequests() {

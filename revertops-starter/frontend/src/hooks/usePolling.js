@@ -23,8 +23,10 @@ export function usePolling(fetcher, intervalMs = 5000, deps = []) {
     } catch (e) {
       if (gen === generation.current) { setData(null); setError(e) }
     } finally {
-      inFlight.current = false
-      if (gen === generation.current) setLoading(false)
+      if (gen === generation.current) {
+        inFlight.current = false
+        setLoading(false)
+      }
     }
   }, deps)
 

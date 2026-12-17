@@ -5,7 +5,7 @@ import { TX, NOTIF, OP, OP_NAMES, lookup } from '../lib/status'
 import { dateTime } from '../lib/format'
 
 export default function TransactionDetail({ id, mock, navigate }) {
-  const q = usePolling(() => getChangeRequest(id), 0, [id, mock])
+  const q = usePolling(() => getChangeRequest(id), 5000, [id, mock])
   if (q.loading && !q.data) return <Loading rows={6} />
   if (q.error) return <ErrorNote error={q.error} />
   const t = q.data
