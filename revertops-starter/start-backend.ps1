@@ -57,7 +57,27 @@ try {
     # Install Python dependencies if requested.
     if ($Install) {
         if (-not (Test-Path $python)) {
-            python -m venv .venv
+            # Detect an available Python launcher.
+            $pythonCommand = $null
+
+            foreach ($candidate in @('py', 'python')) {
+                if (-not (Get-Command $candidate -ErrorAction SilentlyContinue)) {
+                    continue
+                }
+
+                & $candidate -c "import sys; print(sys.version)"
+
+                if ($LASTEXITCODE -eq 0) {
+                    $pythonCommand = $candidate
+                    break
+                }
+            }
+
+            if (-not $pythonCommand) {
+                throw 'No working Python installation found.'
+            }
+
+            & $pythonCommand -m venv .venv
 
             if ($LASTEXITCODE -ne 0) {
                 throw 'Could not create Python virtual environment.'
