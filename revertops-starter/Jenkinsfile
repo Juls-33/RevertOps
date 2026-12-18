@@ -14,7 +14,9 @@ pipeline {
         stage('Frontend build') {
             steps {
                 dir('revertops-starter/frontend') {
-                    sh 'npm ci && npm run build'
+                    sh 'npm ci'
+                    sh 'node --test tests/reliability.test.mjs'
+                    sh 'npm run build'
                 }
             }
         }
