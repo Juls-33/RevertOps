@@ -14,46 +14,53 @@ pipeline {
         stage('Frontend build') {
             steps {
                 dir('revertops-starter/frontend') {
-                    sh 'npm ci && npm run build'
+                    sh 'npm ci'
+                    sh 'node --test tests/reliability.test.mjs'
+                    sh 'npm run build'
                 }
             }
         }
     }
     post {
         always {
-            junit allowEmptyResults: true, testResults: 'revertops-starter/reports/unit.xml'
+            junit allowEmptyResults: false,
+                testResults: 'revertops-starter/reports/unit.xml'
             script {
                 env.CI_BUILD_STATUS = currentBuild.currentResult
             }
-            withCredentials([
-                string(credentialsId: 'WEBEX_BOT_TOKEN', variable: 'WEBEX_BOT_TOKEN'),
-                string(credentialsId: 'WEBEX_ROOM_ID', variable: 'WEBEX_ROOM_ID')
-            ]) {
-                sh '''
-                python3 - <<'PY'
-import json, os, urllib.request
+            try{
+                withCredentials([
+                    string(credentialsId: 'WEBEX_BOT_TOKEN', variable: 'WEBEX_BOT_TOKEN'),
+                    string(credentialsId: 'WEBEX_ROOM_ID', variable: 'WEBEX_ROOM_ID')
+                ]) {
+                    sh '''
+                    python3 - <<'PY'
+                    import json, os, urllib.request
 
-token = os.getenv("WEBEX_BOT_TOKEN", "").strip()
-room_id = os.getenv("WEBEX_ROOM_ID", "").strip()
-status = os.getenv("CI_BUILD_STATUS", "COMPLETED")
-job = os.getenv("JOB_NAME", "RevertOps-CI")
-build_num = os.getenv("BUILD_NUMBER", "?")
-build_url = os.getenv("BUILD_URL", "")
+                    token = os.getenv("WEBEX_BOT_TOKEN", "").strip()
+                    room_id = os.getenv("WEBEX_ROOM_ID", "").strip()
+                    status = os.getenv("CI_BUILD_STATUS", "COMPLETED")
+                    job = os.getenv("JOB_NAME", "RevertOps-CI")
+                    build_num = os.getenv("BUILD_NUMBER", "?")
+                    build_url = os.getenv("BUILD_URL", "")
 
-if token and room_id:
-    payload = json.dumps({
-        "roomId": room_id,
-        "markdown": f"**Jenkins CI – {job} #{build_num}**\\n- **Status:** `{status}`\\n- **URL:** {build_url}"
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        "https://webexapis.com/v1/messages",
-        data=payload,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-        method="POST"
-    )
-    urllib.request.urlopen(req, timeout=10)
-PY
-                '''
+                    if token and room_id:
+                        payload = json.dumps({
+                            "roomId": room_id,
+                            "markdown": f"**Jenkins CI – {job} #{build_num}**\\n- **Status:** `{status}`\\n- **URL:** {build_url}"
+                        }).encode("utf-8")
+                        req = urllib.request.Request(
+                            "https://webexapis.com/v1/messages",
+                            data=payload,
+                            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                            method="POST"
+                        )
+                        urllib.request.urlopen(req, timeout=10)
+                    PY
+                                    '''
+                }
+            } catch (Exception e) {
+                echo 'Webex notification delivery failed.'
             }
         }
     }
