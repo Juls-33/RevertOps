@@ -19,12 +19,18 @@ First installation, in two separate PowerShell terminals from `revertops-starter
 
 ```powershell
 # Terminal 1: create the Python environment, install dependencies, start the lab and API
+Download docker desktop app
+.\start-backend.ps1 -InitializeDatabase
 .\start-backend.ps1 -Install
+#After initial setup
+.\start-backend.ps1
 ```
 
 ```powershell
 # Terminal 2: install locked frontend dependencies and start the UI
 .\start-frontend.ps1 -Install
+#After initial setup
+.\start-frontend.ps1
 ```
 
 On subsequent runs, omit `-Install`. Start Docker Desktop before running the backend. If local policy prevents running scripts, use the manual steps below or run a new PowerShell process with `-ExecutionPolicy Bypass -File .\start-backend.ps1` (process-local policy only). The script starts the lab without resetting device configuration. It does not stop other existing servers; close any earlier backend/frontend instances first.
