@@ -1,0 +1,24 @@
+
+{
+  "device_id": "r1",
+  "actor": "Julius Santos",
+  "reason": "CON-01 Concurrent Transaction Exclusion Test",
+  "operations": [
+    {
+      "type": "set_description",
+      "interface": "eth1",
+      "description": "Final validated uplink"
+    },
+    {
+      "type": "set_loopback",
+      "interface": "Loopback100",
+      "ipv4": "10.255.0.10",
+      "prefix_length": 32
+    },
+    {
+      "type": "set_enabled",
+      "interface": "eth2",
+      "enabled": true
+    }
+  ]
+}
